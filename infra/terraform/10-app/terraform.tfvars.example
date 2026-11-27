@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and fill in. Never commit the real file.
+# aws_region is validated — must be ap-south-1.
+
+aws_region = "ap-south-1"
+owner      = "your-name-or-team"
+image_uri  = "123456789012.dkr.ecr.ap-south-1.amazonaws.com/bytehubble-ai-learning:REPLACE_WITH_SHA"

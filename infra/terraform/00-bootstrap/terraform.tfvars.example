@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars if you want to override defaults. Never commit the real file.
+# aws_region is validated — must be ap-south-1.
+#
+# Defaults in variables.tf already point at:
+#   github_owner = "Abhi-mishra998"
+#   github_repo  = "bytehubble-learning-application"
+#   github_branches = ["main"]
+# so you can `terraform apply` with no vars if you're happy with those.
+
+aws_region = "ap-south-1"
+owner      = "abhi-mishra"
+# github_owner    = "Abhi-mishra998"
+# github_repo     = "bytehubble-learning-application"
+# github_branches = ["main"]

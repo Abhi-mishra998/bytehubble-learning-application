@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-brand-ink text-brand-text font-sans antialiased;
+  background-image: radial-gradient(
+      1200px 600px at 10% -10%,
+      rgba(34, 211, 238, 0.12),
+      transparent 60%
+    ),
+    radial-gradient(
+      1000px 500px at 100% 10%,
+      rgba(167, 139, 250, 0.14),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 500px at 60% 120%,
+      rgba(244, 114, 182, 0.08),
+      transparent 60%
+    );
+  background-attachment: fixed;
+}
+
+@layer components {
+  .card {
+    @apply bg-brand-panel/70 backdrop-blur-xl border border-brand-line rounded-2xl;
+  }
+  .card-hover {
+    @apply hover:border-brand-violet/60 hover:shadow-glow transition;
+  }
+  .btn {
+    @apply inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition;
+  }
+  .btn-primary {
+    @apply btn bg-brand-grad text-brand-ink hover:brightness-110 active:brightness-95;
+  }
+  .btn-ghost {
+    @apply btn border border-brand-line text-brand-text hover:border-brand-violet/60;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-brand-line bg-brand-panel2/60 px-2.5 py-0.5 text-xs text-brand-muted;
+  }
+  .grad-text {
+    @apply bg-brand-grad bg-clip-text text-transparent;
+  }
+  .hairline {
+    @apply border-t border-brand-line/70;
+  }
+  /* custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}

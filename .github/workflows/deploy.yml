@@ -1,0 +1,123 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC — no long-lived AWS keys
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: bytehubble-ai-learning
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify identity
+        run: aws sts get-caller-identity
+
+      - name: Log in to ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        id: build
+        env:
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          IMAGE_URI="$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          docker buildx build \
+            --platform linux/amd64 \
+            --tag "$IMAGE_URI" \
+            --cache-from type=gha \
+            --cache-to type=gha,mode=max \
+            --push \
+            .
+          DIGEST=$(aws ecr describe-images \
+            --region "$AWS_REGION" \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$IMAGE_TAG" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "image_digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "Built $IMAGE_URI @ $DIGEST"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - name: Terraform fmt check
+        run: terraform -chdir=infra/terraform fmt -check -recursive
+
+      - name: Terraform init (10-app)
+        env:
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          terraform -chdir=infra/terraform/10-app init \
+            -backend-config="bucket=$STATE_BUCKET" \
+            -backend-config="key=10-app/terraform.tfstate"
+
+      - name: Terraform validate (10-app)
+        run: terraform -chdir=infra/terraform/10-app validate
+
+      - name: Terraform plan (10-app)
+        env:
+          IMAGE_URI: ${{ steps.build.outputs.image_uri }}
+          OWNER: ${{ vars.PROJECT_OWNER }}
+        run: |
+          terraform -chdir=infra/terraform/10-app plan \
+            -input=false \
+            -out=tfplan \
+            -var "image_uri=$IMAGE_URI" \
+            -var "owner=$OWNER"
+          terraform -chdir=infra/terraform/10-app show -no-color tfplan \
+            | tee "${RUNNER_TEMP}/tfplan.txt"
+
+      - name: Upload plan artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-10-app
+          path: ${{ runner.temp }}/tfplan.txt
+
+      - name: Terraform apply (10-app)
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        run: terraform -chdir=infra/terraform/10-app apply -input=false -auto-approve tfplan
+
+      - name: Output ALB URL
+        if: success()
+        run: terraform -chdir=infra/terraform/10-app output -raw alb_url
+
+      - name: Smoke test /healthz
+        if: success()
+        run: |
+          ALB=$(terraform -chdir=infra/terraform/10-app output -raw alb_dns_name)
+          for i in $(seq 1 24); do
+            if curl -fsS "http://${ALB}/healthz" >/dev/null; then
+              echo "healthz OK at try $i"
+              break
+            fi
+            sleep 5
+          done
+          curl -fsS -D- "http://${ALB}/healthz"

@@ -1,0 +1,100 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    name: Build, containerize, verify /healthz
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          test -f dist/index.html
+          du -sh dist
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: bytehubble-ai-learning:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Inspect image (user, exposed port)
+        run: |
+          docker image inspect bytehubble-ai-learning:ci \
+            --format 'user={{.Config.User}} exposed={{json .Config.ExposedPorts}}'
+          IMG_USER=$(docker image inspect bytehubble-ai-learning:ci --format '{{.Config.User}}')
+          if [ -z "$IMG_USER" ] || [ "$IMG_USER" = "root" ] || [ "$IMG_USER" = "0" ]; then
+            echo "::error::container must not run as root (got '$IMG_USER')"
+            exit 1
+          fi
+
+      - name: Run container
+        run: |
+          docker run -d --name app -p 8080:8080 bytehubble-ai-learning:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then
+              echo "healthy after ${i}s"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: curl /healthz
+        run: |
+          curl -fsS -D- http://127.0.0.1:8080/healthz | tee /tmp/healthz.out
+          grep -q '"status":"ok"' /tmp/healthz.out
+          grep -q 'HTTP/1.1 200' /tmp/healthz.out
+
+      - name: curl / (SPA root)
+        run: |
+          curl -fsS -D- http://127.0.0.1:8080/ -o /tmp/index.out
+          head -5 /tmp/index.out
+          grep -q 'HTTP/1.1 200' /tmp/index.out || curl -fsS -D- -o /dev/null http://127.0.0.1:8080/
+
+      - name: curl deep route (SPA fallback)
+        run: |
+          code=$(curl -s -o /tmp/deep.html -w '%{http_code}' http://127.0.0.1:8080/learning-paths)
+          echo "status=$code"
+          test "$code" = "200"
+          grep -q '<div id="root"' /tmp/deep.html
+
+      - name: Container logs
+        if: always()
+        run: docker logs app || true
+
+      - name: Tear down
+        if: always()
+        run: docker rm -f app || true
