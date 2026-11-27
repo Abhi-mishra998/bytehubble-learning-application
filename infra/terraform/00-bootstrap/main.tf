@@ -1,10 +1,15 @@
 locals {
   name_prefix = var.project
 
-  # Trust ANY workflow (ref, environment, pull_request) in this ONE repo.
-  # Scope is the full repo path, so other repos still can't assume this role.
-  # Tighten with explicit `ref:refs/heads/<branch>` values if you ever need to.
-  github_sub_pattern = "repo:${var.github_owner}/${var.github_repo}:*"
+  # GitHub Actions OIDC sends the `sub` claim in two possible formats:
+  #   classic:    repo:OWNER/REPO:ref:refs/heads/BRANCH
+  #   id-pinned:  repo:OWNER@<owner_id>/REPO@<repo_id>:ref:refs/heads/BRANCH
+  # The id-pinned form prevents "repo rename impersonation" and GitHub is now
+  # sending it on many runners. We accept both, still scoped to this one repo.
+  github_sub_patterns = [
+    "repo:${var.github_owner}/${var.github_repo}:*",
+    "repo:${var.github_owner}@*/${var.github_repo}@*:*",
+  ]
 }
 
 data "aws_caller_identity" "current" {}
@@ -110,7 +115,7 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [local.github_sub_pattern]
+      values   = local.github_sub_patterns
     }
   }
 }
