@@ -1,11 +1,10 @@
 locals {
   name_prefix = var.project
 
-  # github_branches → trust policy "sub" values
-  github_subs = [
-    for b in var.github_branches :
-    "repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/${b}"
-  ]
+  # Trust ANY workflow (ref, environment, pull_request) in this ONE repo.
+  # Scope is the full repo path, so other repos still can't assume this role.
+  # Tighten with explicit `ref:refs/heads/<branch>` values if you ever need to.
+  github_sub_pattern = "repo:${var.github_owner}/${var.github_repo}:*"
 }
 
 data "aws_caller_identity" "current" {}
@@ -109,9 +108,9 @@ data "aws_iam_policy_document" "github_assume" {
     }
 
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = local.github_subs
+      values   = [local.github_sub_pattern]
     }
   }
 }
