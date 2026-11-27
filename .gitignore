@@ -6,6 +6,10 @@ dist
 .env.*
 !.env.example
 
+# Private project docs — kept locally, not published to GitHub
+TEACHING.md
+SETUP.md
+
 # Terraform
 .terraform/
 .terraform.lock.hcl

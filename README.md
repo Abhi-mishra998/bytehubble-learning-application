@@ -95,7 +95,7 @@ Internet ──── HTTP :80 ──────▶ │  Application LB (2 AZs)
 
 </div>
 
-**Key design choices** (full rationale in [`TEACHING.md`](./TEACHING.md)):
+**Key design choices:**
 
 - 🛜 **Public subnets + `assign_public_ip`** — no NAT Gateway cost. Task is still unreachable from the internet (Task SG only accepts from ALB SG).
 - 🚦 **ALB over API Gateway / CloudFront** — stable DNS, HTTP health checks on `/healthz`.
@@ -147,8 +147,6 @@ Internet ──── HTTP :80 ──────▶ │  Application LB (2 AZs)
 end-end-application/
 ├── 📄 AGENT.md                 Operating rules & engineering decisions
 ├── 📄 README.md                You are here
-├── 📄 SETUP.md                 End-to-end runbook (apply, verify, teardown)
-├── 📄 TEACHING.md              Student-friendly deep dive — every piece explained
 │
 ├── 🖥️  src/                     React SPA
 │   ├── main.tsx                Router + app mount
@@ -182,8 +180,7 @@ end-end-application/
 ## 🚀 Quick Start
 
 > **No local Mac execution** — all build and deploy work happens in **GitHub
-> Actions** or **AWS CloudShell**. See [`SETUP.md`](./SETUP.md) for the
-> annotated runbook; the short version is below.
+> Actions** or **AWS CloudShell**.
 
 ### 1️⃣ One-time bootstrap (AWS CloudShell · `ap-south-1`)
 
@@ -253,8 +250,6 @@ aws elbv2 describe-target-health --region ap-south-1 --target-group-arn "$TG" \
 aws logs tail /ecs/bytehubble-ai-learning --region ap-south-1 --since 5m --format short
 ```
 
-Full E2E checklist lives in [`SETUP.md`](./SETUP.md#4-end-to-end-verification).
-
 ---
 
 ## 💰 Cost & Teardown
@@ -271,7 +266,6 @@ terraform destroy -var image_uri=any -var owner=any
 ```
 
 After `10-app` is destroyed, resting cost is ECR storage + S3 state (≈ cents/month).
-Full teardown procedure in [`SETUP.md §7`](./SETUP.md#7-teardown-stop-the-hourly-charges).
 
 ---
 
@@ -281,8 +275,6 @@ Full teardown procedure in [`SETUP.md §7`](./SETUP.md#7-teardown-stop-the-hourl
 |---|---|---|
 | 📄 [`README.md`](./README.md) | Anyone landing on GitHub | What it is, quick start, badges |
 | 📄 [`AGENT.md`](./AGENT.md) | Any agent/dev working on this repo | Operating rules, scope, decisions |
-| 📄 [`SETUP.md`](./SETUP.md) | Operators | Copy-paste runbook: apply, verify, change, teardown |
-| 📄 [`TEACHING.md`](./TEACHING.md) | Students / trainers | Deep dive: every folder, every AWS service, lesson plan, exercises |
 
 ---
 
