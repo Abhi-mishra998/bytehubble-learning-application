@@ -77,7 +77,7 @@ resource "aws_security_group" "alb" {
 
 resource "aws_security_group" "task" {
   name        = "${local.name_prefix}-task"
-  description = "Fargate task — accepts container port only from ALB SG"
+  description = "Fargate task - accepts container port only from ALB SG"
   vpc_id      = aws_vpc.this.id
 
   ingress {
