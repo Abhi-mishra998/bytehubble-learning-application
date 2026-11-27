@@ -20,7 +20,8 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: production
+    # No `environment:` — it would rewrite the OIDC token's sub claim to
+    # `...:environment:<name>` and bypass the ref-based trust policy.
     steps:
       - uses: actions/checkout@v4
 
